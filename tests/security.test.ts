@@ -182,6 +182,12 @@ describe('rate-limit store', () => {
     const { limiterStore } = await import('../src/lib/security.js');
     expect(() => limiterStore('api', { NODE_ENV: 'production' })).toThrow(/REDIS_URL/);
     expect(() => limiterStore('api', { VERCEL: '1' })).toThrow(/REDIS_URL/);
+    expect(() => limiterStore('api', { VERCEL: '1', RATE_LIMIT_STORE: 'redis' })).toThrow(/REDIS_URL/);
+  });
+
+  it('allows in-memory limits in production only with RATE_LIMIT_STORE=memory', async () => {
+    const { limiterStore } = await import('../src/lib/security.js');
+    expect(limiterStore('api', { VERCEL: '1', NODE_ENV: 'production', RATE_LIMIT_STORE: 'memory' })).toBeUndefined();
   });
 
   it('builds a Redis store when a URL is set (without connecting yet)', async () => {

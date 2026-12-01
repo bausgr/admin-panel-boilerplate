@@ -113,16 +113,25 @@ function getRedis(url: string): Promise<RedisClient> {
   return redisClient;
 }
 
+let warnedMemoryStore = false;
+
 /**
  * Store for the rate limiters: Redis when a URL is configured, so limits are shared by all serverless
  * instances and survive restarts; otherwise express-rate-limit's in-memory store (local dev and tests).
- * Production without Redis refuses to start, because in-memory limits are useless on Vercel.
+ * Production without Redis refuses to start, because in-memory limits are per instance and reset on every
+ * cold start, unless RATE_LIMIT_STORE=memory accepts that explicitly (e.g. a private demo).
  */
 export function limiterStore(name: string, env: NodeJS.ProcessEnv = process.env): Store | undefined {
   const url = redisUrl(env);
   if (!url) {
     if (env.NODE_ENV === 'production' || env.VERCEL) {
-      throw new Error('REDIS_URL is not set. Rate limiting needs Redis in production.');
+      if (env.RATE_LIMIT_STORE !== 'memory') {
+        throw new Error('REDIS_URL is not set. Rate limiting needs Redis in production (or set RATE_LIMIT_STORE=memory).');
+      }
+      if (!warnedMemoryStore) {
+        warnedMemoryStore = true;
+        console.warn('RATE_LIMIT_STORE=memory: rate limits are per instance and reset on restart. Use Redis for real use.');
+      }
     }
     return undefined;
   }
