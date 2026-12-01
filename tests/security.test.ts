@@ -9,7 +9,7 @@ let base: string;
 async function start() {
   process.env.JWT_SECRET ??= 'test-secret-for-vitest-only-0123456789abcdef';
   process.env.DATABASE_URL ??= 'postgresql://unused:unused@127.0.0.1:1/unused';
-  const { createApp } = await import('../src/app.js');
+  const { createApp } = await import('../src/create-app.js');
   const s = createApp().listen(0);
   await new Promise((resolve) => s.once('listening', resolve));
   return { s, url: `http://127.0.0.1:${(s.address() as AddressInfo).port}` };
@@ -163,4 +163,66 @@ describe('rate limiting', () => {
       for (let i = 0; i < 11; i++) statuses.push((await bad()).status);
       expect(statuses[10]).toBe(429);
     }));
+});
+
+describe('rate-limit store', () => {
+  it('uses REDIS_URL, falling back to KV_URL', async () => {
+    const { redisUrl } = await import('../src/lib/security.js');
+    expect(redisUrl({ REDIS_URL: 'rediss://a', KV_URL: 'rediss://b' })).toBe('rediss://a');
+    expect(redisUrl({ KV_URL: 'rediss://b' })).toBe('rediss://b');
+    expect(redisUrl({ REDIS_URL: '' })).toBeUndefined();
+  });
+
+  it('keeps the in-memory store without Redis outside production', async () => {
+    const { limiterStore } = await import('../src/lib/security.js');
+    expect(limiterStore('api', { NODE_ENV: 'development' })).toBeUndefined();
+  });
+
+  it('refuses to run in production without Redis', async () => {
+    const { limiterStore } = await import('../src/lib/security.js');
+    expect(() => limiterStore('api', { NODE_ENV: 'production' })).toThrow(/REDIS_URL/);
+    expect(() => limiterStore('api', { VERCEL: '1' })).toThrow(/REDIS_URL/);
+    expect(() => limiterStore('api', { VERCEL: '1', RATE_LIMIT_STORE: 'redis' })).toThrow(/REDIS_URL/);
+  });
+
+  it('allows in-memory limits in production only with RATE_LIMIT_STORE=memory', async () => {
+    const { limiterStore } = await import('../src/lib/security.js');
+    expect(limiterStore('api', { VERCEL: '1', NODE_ENV: 'production', RATE_LIMIT_STORE: 'memory' })).toBeUndefined();
+  });
+
+  it('builds a Redis store when a URL is set (without connecting yet)', async () => {
+    const { limiterStore } = await import('../src/lib/security.js');
+    const store = limiterStore('login', { REDIS_URL: 'redis://127.0.0.1:1' }) as { prefix?: string };
+    expect(store?.prefix).toBe('rl:login:');
+  });
+});
+
+describe('vercel deployment', () => {
+  it('trusts one proxy hop only on Vercel', async () => {
+    const { createApp } = await import('../src/create-app.js');
+    expect(createApp().get('trust proxy')).toBe(false);
+    // On Vercel Redis is required; an unreachable URL is fine because nothing is sent here.
+    process.env.VERCEL = '1';
+    process.env.REDIS_URL = 'redis://127.0.0.1:1';
+    try {
+      expect(createApp().get('trust proxy')).toBe(1);
+    } finally {
+      delete process.env.VERCEL;
+      delete process.env.REDIS_URL;
+    }
+  });
+
+  it('vercel.json sends the same CSP as helmet (plus the production upgrade)', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8')) as {
+      headers: { source: string; headers: { key: string; value: string }[] }[];
+    };
+    const headers = config.headers.find((h) => h.source === '/((?!api/).*)')?.headers ?? [];
+    const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+    const helmetCsp = (await fetch(`${base}/api/health`)).headers.get('content-security-policy') ?? '';
+    const directives = (value: string) => value.split(';').filter((d) => d !== 'upgrade-insecure-requests').sort();
+    expect(directives(csp)).toEqual(directives(helmetCsp));
+    expect(csp).toContain('upgrade-insecure-requests');
+    expect(headers.find((h) => h.key === 'X-Content-Type-Options')?.value).toBe('nosniff');
+  });
 });

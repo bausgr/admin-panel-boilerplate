@@ -17,15 +17,24 @@ const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 export function createApp() {
   const app = express();
 
+  // On Vercel the edge overwrites X-Forwarded-For with the real client IP, so trust exactly one hop
+  // (req.ip then keys the rate limiters per visitor). Elsewhere stay off so the header can't be spoofed.
+  if (process.env.VERCEL) app.set('trust proxy', 1);
+
   app.use(securityHeaders());
   // Limiters run before body parsing and the CSRF check, so malformed, oversized or forged
   // requests are throttled too.
-  app.use('/api', createLimiter({ windowMs: 60_000, limit: 300 }));
+  app.use('/api', createLimiter({ name: 'api', windowMs: 60_000, limit: 300 }));
   app.use(
     '/api/auth/login',
-    createLimiter({ windowMs: 15 * 60_000, limit: 10, message: 'Too many sign-in attempts. Try again in 15 minutes.' }),
+    createLimiter({
+      name: 'login',
+      windowMs: 15 * 60_000,
+      limit: 10,
+      message: 'Too many sign-in attempts. Try again in 15 minutes.',
+    }),
   );
-  app.use('/api/auth/refresh', createLimiter({ windowMs: 60_000, limit: 30 }));
+  app.use('/api/auth/refresh', createLimiter({ name: 'refresh', windowMs: 60_000, limit: 30 }));
   // API responses carry session data: never let a shared cache store them.
   app.use('/api', (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -51,6 +60,7 @@ export function createApp() {
     res.status(404).json({ error: 'Not found.' });
   });
 
+  // Local only: on Vercel the CDN serves public/ and express.static is ignored (headers via vercel.json).
   app.use(express.static(publicDir));
 
   // Express 5 forwards rejected async handlers here.

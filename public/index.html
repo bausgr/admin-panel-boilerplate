@@ -95,11 +95,12 @@
             </button>
           </form>
 
-          <div class="my-6 flex items-center gap-3 text-xs text-slate-500" aria-hidden="true">
+          <div id="demoDivider" class="my-6 hidden items-center gap-3 text-xs text-slate-500" aria-hidden="true">
             <div class="h-px flex-1 bg-slate-200"></div>or<div class="h-px flex-1 bg-slate-200"></div>
           </div>
 
-          <button id="demoBtn" type="button" class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+          <!-- Shown only when the server offers a demo login (local dev and Preview deployments). -->
+          <button id="demoBtn" type="button" class="hidden w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
             <i aria-hidden="true" class="fas fa-user-circle text-slate-400"></i> Try the demo account
           </button>
 
@@ -166,6 +167,8 @@
         submitBtn.disabled = true;
         showNotice('Signing in…');
         try {
+          // On Vercel the CDN serves this page without the csrf_token cookie; any API response sets it.
+          if (!csrfHeaders()['X-CSRF-Token']) await fetch('/api/auth/me');
           const res = await fetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
@@ -211,13 +214,22 @@
         }),
       );
 
-      // Demo: sign straight in with the demo account
-      document.getElementById('demoBtn').addEventListener('click', () => {
-        emailInput.value = 'admin@example.com';
-        passwordInput.value = 'admin123';
-        validate();
-        signIn();
-      });
+      // Demo: the server hands out the demo login only where it is enabled (never on Production).
+      const demoBtn = document.getElementById('demoBtn');
+      fetch('/api/auth/demo')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((demo) => {
+          if (!demo || typeof demo.email !== 'string' || typeof demo.password !== 'string') return;
+          demoBtn.classList.replace('hidden', 'flex');
+          document.getElementById('demoDivider').classList.replace('hidden', 'flex');
+          demoBtn.addEventListener('click', () => {
+            emailInput.value = demo.email;
+            passwordInput.value = demo.password;
+            validate();
+            signIn();
+          });
+        })
+        .catch(() => {});
     </script>
   </body>
 </html>

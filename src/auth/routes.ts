@@ -24,6 +24,23 @@ const loginSchema = z.object({
 
 const INVALID_LOGIN = 'Incorrect email or password.';
 
+/**
+ * The seeded demo login for the sign-in page's "demo" button. Opt-in only (DEMO_LOGIN=true in local .env or on
+ * Vercel Preview), never in production, even if set there. Keeps the password out of the HTML.
+ */
+export function demoLoginEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production') return false;
+  return env.DEMO_LOGIN === 'true';
+}
+
+authRouter.get('/demo', (_req, res) => {
+  if (!demoLoginEnabled()) {
+    res.status(404).json({ error: 'Not found.' });
+    return;
+  }
+  res.json({ email: 'admin@example.com', password: 'admin123' });
+});
+
 let dummyHashPromise: Promise<string> | undefined;
 function dummyHash() {
   dummyHashPromise ??= hash(crypto.randomBytes(16).toString('hex'));
