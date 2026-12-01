@@ -11,7 +11,7 @@ beforeAll(async () => {
   process.env.JWT_SECRET ??= 'test-secret-for-vitest-only-0123456789abcdef';
   // A placeholder URL is enough: these requests are rejected before any query.
   process.env.DATABASE_URL ??= 'postgresql://unused:unused@127.0.0.1:1/unused';
-  const { createApp } = await import('../src/app.js');
+  const { createApp } = await import('../src/create-app.js');
   server = createApp().listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

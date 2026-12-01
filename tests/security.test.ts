@@ -9,7 +9,7 @@ let base: string;
 async function start() {
   process.env.JWT_SECRET ??= 'test-secret-for-vitest-only-0123456789abcdef';
   process.env.DATABASE_URL ??= 'postgresql://unused:unused@127.0.0.1:1/unused';
-  const { createApp } = await import('../src/app.js');
+  const { createApp } = await import('../src/create-app.js');
   const s = createApp().listen(0);
   await new Promise((resolve) => s.once('listening', resolve));
   return { s, url: `http://127.0.0.1:${(s.address() as AddressInfo).port}` };
@@ -193,7 +193,7 @@ describe('rate-limit store', () => {
 
 describe('vercel deployment', () => {
   it('trusts one proxy hop only on Vercel', async () => {
-    const { createApp } = await import('../src/app.js');
+    const { createApp } = await import('../src/create-app.js');
     expect(createApp().get('trust proxy')).toBe(false);
     // On Vercel Redis is required; an unreachable URL is fine because nothing is sent here.
     process.env.VERCEL = '1';

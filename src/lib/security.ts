@@ -1,7 +1,21 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { rateLimit, type Store } from 'express-rate-limit';
-import helmet from 'helmet';
+import {
+  contentSecurityPolicy,
+  crossOriginOpenerPolicy,
+  crossOriginResourcePolicy,
+  originAgentCluster,
+  referrerPolicy,
+  strictTransportSecurity,
+  xContentTypeOptions,
+  xDnsPrefetchControl,
+  xDownloadOptions,
+  xFrameOptions,
+  xPermittedCrossDomainPolicies,
+  xPoweredBy,
+  xXssProtection,
+} from 'helmet';
 import { RedisStore, type RedisReply } from 'rate-limit-redis';
 import { createClient } from 'redis';
 
@@ -16,8 +30,10 @@ export const CSRF_HEADER = 'x-csrf-token';
  * is built locally and the page scripts move to files.
  */
 export function securityHeaders(): RequestHandler {
-  return helmet({
-    contentSecurityPolicy: {
+  // helmet()'s defaults, built from its named middlewares: Vercel's TypeScript build types the default
+  // `helmet` import as the module namespace ("not callable"), while the named exports type the same everywhere.
+  const middlewares = [
+    contentSecurityPolicy({
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.tailwindcss.com'],
@@ -32,8 +48,29 @@ export function securityHeaders(): RequestHandler {
         // Would break plain-http localhost; only upgrade in production.
         upgradeInsecureRequests: isProduction ? [] : null,
       },
-    },
-  });
+    }),
+    crossOriginOpenerPolicy(),
+    crossOriginResourcePolicy(),
+    originAgentCluster(),
+    referrerPolicy(),
+    strictTransportSecurity(),
+    xContentTypeOptions(),
+    xDnsPrefetchControl(),
+    xDownloadOptions(),
+    xFrameOptions(),
+    xPermittedCrossDomainPolicies(),
+    xPoweredBy(),
+    xXssProtection(),
+  ];
+  return (req, res, next) => {
+    let index = 0;
+    const run = (err?: unknown) => {
+      const middleware = middlewares[index++];
+      if (err || !middleware) return next(err);
+      middleware(req, res, run);
+    };
+    run();
+  };
 }
 
 /** Redis URL for the shared rate-limit store. The Upstash Vercel integration sets REDIS_URL (older ones KV_URL). */
