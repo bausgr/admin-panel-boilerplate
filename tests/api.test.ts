@@ -90,3 +90,35 @@ describe('login validation', () => {
     expect((await login(JSON.stringify({ email: 'a@example.com', password: '' }))).status).toBe(400);
   });
 });
+
+describe('demo login', () => {
+  it('is opt-in with DEMO_LOGIN and never enabled in production', async () => {
+    const { demoLoginEnabled } = await import('../src/auth/routes.js');
+    expect(demoLoginEnabled({})).toBe(false);
+    expect(demoLoginEnabled({ NODE_ENV: 'development' })).toBe(false);
+    expect(demoLoginEnabled({ DEMO_LOGIN: 'true' })).toBe(true);
+    expect(demoLoginEnabled({ NODE_ENV: 'production', DEMO_LOGIN: 'true' })).toBe(false);
+    expect(demoLoginEnabled({ VERCEL: '1', VERCEL_ENV: 'preview', NODE_ENV: 'production' })).toBe(false);
+    expect(demoLoginEnabled({ VERCEL: '1', VERCEL_ENV: 'preview', DEMO_LOGIN: 'true' })).toBe(true);
+    expect(demoLoginEnabled({ VERCEL: '1', VERCEL_ENV: 'production', DEMO_LOGIN: 'true' })).toBe(false);
+  });
+
+  it('serves the demo login only when DEMO_LOGIN=true', async () => {
+    const previous = process.env.DEMO_LOGIN;
+    try {
+      delete process.env.DEMO_LOGIN;
+      expect((await fetch(`${base}/api/auth/demo`)).status).toBe(404);
+      process.env.DEMO_LOGIN = 'true';
+      const res = await fetch(`${base}/api/auth/demo`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ email: 'admin@example.com', password: 'admin123' });
+    } finally {
+      if (previous === undefined) delete process.env.DEMO_LOGIN;
+      else process.env.DEMO_LOGIN = previous;
+    }
+  });
+
+  it('keeps the demo password out of the sign-in page', async () => {
+    expect(await (await fetch(`${base}/`)).text()).not.toContain('admin123');
+  });
+});

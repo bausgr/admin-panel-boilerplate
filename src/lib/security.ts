@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, type Store } from 'express-rate-limit';
 import helmet from 'helmet';
+import { RedisStore, type RedisReply } from 'rate-limit-redis';
+import { createClient } from 'redis';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -34,16 +36,83 @@ export function securityHeaders(): RequestHandler {
   });
 }
 
+/** Redis URL for the shared rate-limit store. The Upstash Vercel integration sets REDIS_URL (older ones KV_URL). */
+export function redisUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return env.REDIS_URL || env.KV_URL || undefined;
+}
+
+const REDIS_TIMEOUT_MS = 2000;
+
+/** Rejects if the promise takes longer than `ms`, so a stalled Redis turns into a quick 500. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Redis command timed out')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+type RedisClient = ReturnType<typeof createClient>;
+let redisClient: Promise<RedisClient> | undefined;
+
+/** One shared, lazily connected client per instance (reused across requests on Fluid compute). */
+function getRedis(url: string): Promise<RedisClient> {
+  redisClient ??= createClient({
+    url,
+    // Fail fast during an outage instead of queueing commands until the function times out.
+    disableOfflineQueue: true,
+    socket: {
+      connectTimeout: 2000,
+      reconnectStrategy: (retries: number) => (retries > 3 ? new Error('Redis unreachable') : Math.min(retries * 100, 500)),
+    },
+  })
+    // Without a listener node-redis crashes the process on connection errors; it reconnects itself.
+    .on('error', (err: Error) => console.error('Redis error:', err.message))
+    .connect()
+    .catch((err: unknown) => {
+      redisClient = undefined; // retry on the next request
+      throw err;
+    }) as Promise<RedisClient>;
+  return redisClient;
+}
+
 /**
- * Per-IP rate limiter answering 429 JSON.
- * TODO: uses the in-memory store, which is per instance and resets on restart. Before deploying to
- * Vercel, pass a Redis-backed `store` (rate-limit-redis) so limits are shared and persistent.
- * `trust proxy` is intentionally off so X-Forwarded-For can't be spoofed; set it when deploying behind a proxy.
+ * Store for the rate limiters: Redis when a URL is configured, so limits are shared by all serverless
+ * instances and survive restarts; otherwise express-rate-limit's in-memory store (local dev and tests).
+ * Production without Redis refuses to start, because in-memory limits are useless on Vercel.
  */
-export function createLimiter(options: { windowMs: number; limit: number; message?: string }): RequestHandler {
+export function limiterStore(name: string, env: NodeJS.ProcessEnv = process.env): Store | undefined {
+  const url = redisUrl(env);
+  if (!url) {
+    if (env.NODE_ENV === 'production' || env.VERCEL) {
+      throw new Error('REDIS_URL is not set. Rate limiting needs Redis in production.');
+    }
+    return undefined;
+  }
+  return new RedisStore({
+    prefix: `rl:${name}:`,
+    sendCommand: (...args: string[]) =>
+      withTimeout(
+        getRedis(url).then((client) => client.sendCommand(args) as Promise<RedisReply>),
+        REDIS_TIMEOUT_MS,
+      ),
+  });
+}
+
+/**
+ * Per-IP rate limiter answering 429 JSON. `name` keeps each limiter's Redis keys apart.
+ * If Redis is unreachable the request fails (500) instead of skipping the limit.
+ */
+export function createLimiter(options: {
+  name: string;
+  windowMs: number;
+  limit: number;
+  message?: string;
+}): RequestHandler {
   return rateLimit({
     windowMs: options.windowMs,
     limit: options.limit,
+    store: limiterStore(options.name),
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     handler: (_req, res) => {
