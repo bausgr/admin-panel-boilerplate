@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Products · AdminPanel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+            colors: {
+              brand: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      .nav-link[aria-current='page'] { background: rgb(255 255 255 / 0.08); color: #fff; }
+      .nav-link[aria-current='page']::before {
+        content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px;
+        border-radius: 0 3px 3px 0; background: #818cf8;
+      }
+    </style>
+  </head>
+  <!-- Hidden until /api/auth/me confirms the session (js/auth.js). -->
+  <body data-page="products" class="invisible h-full bg-slate-50 font-sans text-slate-800 antialiased">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow">Skip to content</a>
+
+    <div class="flex h-full">
+      <div id="sidebar-slot"></div>
+      <div class="flex min-w-0 flex-1 flex-col">
+        <div id="header-slot"></div>
+
+        <main id="main" class="flex-1 overflow-y-auto" tabindex="-1">
+          <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+            <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Products</h1>
+                <p class="mt-1 text-sm text-slate-500">Catalog, prices and stock.</p>
+              </div>
+              <button type="button" id="addBtn" class="inline-flex items-center gap-2 self-start rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-700 sm:self-auto">
+                <i aria-hidden="true" class="fas fa-plus"></i>Add product
+              </button>
+            </div>
+
+            <section class="rounded-xl border border-slate-200 bg-white">
+              <form id="filters" class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row" role="search">
+                <div class="relative flex-1">
+                  <label for="search" class="sr-only">Search by name or SKU</label>
+                  <i aria-hidden="true" class="fas fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>
+                  <input id="search" name="search" type="search" placeholder="Search by name or SKU" class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100" />
+                </div>
+                <div>
+                  <label for="statusFilter" class="sr-only">Status</label>
+                  <select id="statusFilter" name="status" class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-8 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100">
+                    <option value="">All statuses</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="DRAFT">Draft</option>
+                    <option value="ARCHIVED">Archived</option>
+                  </select>
+                </div>
+              </form>
+
+              <div class="relative overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <caption class="sr-only">Products</caption>
+                  <thead class="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th scope="col" class="px-5 py-3 font-medium">Product</th>
+                      <th scope="col" class="px-5 py-3 text-right font-medium">Price</th>
+                      <th scope="col" class="px-5 py-3 text-right font-medium">Stock</th>
+                      <th scope="col" class="px-5 py-3 font-medium">Status</th>
+                      <th scope="col" class="hidden px-5 py-3 text-right font-medium md:table-cell">Times ordered</th>
+                      <th scope="col" class="px-5 py-3 text-right font-medium"><span class="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="rows" class="divide-y divide-slate-100" aria-live="polite"></tbody>
+                </table>
+              </div>
+              <div id="pagination" class="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3"></div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Create / edit dialog -->
+    <dialog id="productDialog" class="w-full max-w-md rounded-xl p-0 shadow-xl backdrop:bg-slate-900/50" aria-labelledby="dialogTitle">
+      <form id="productForm" class="p-6" novalidate>
+        <h2 id="dialogTitle" class="text-lg font-semibold text-slate-900">Add product</h2>
+        <p id="formError" class="mt-3 hidden rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert"></p>
+        <div class="mt-4 space-y-4">
+          <div>
+            <label for="f-name" class="block text-sm font-medium text-slate-700">Name</label>
+            <input id="f-name" name="name" required maxlength="120" autocomplete="off" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm aria-[invalid=true]:border-rose-600 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100" />
+            <p data-field-error="name" class="mt-1 hidden text-sm text-rose-700"></p>
+          </div>
+          <div>
+            <label for="f-sku" class="block text-sm font-medium text-slate-700">SKU</label>
+            <input id="f-sku" name="sku" required maxlength="32" autocomplete="off" placeholder="SKU-1234" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase placeholder:normal-case placeholder:text-slate-400 aria-[invalid=true]:border-rose-600 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100" />
+            <p data-field-error="sku" class="mt-1 hidden text-sm text-rose-700"></p>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="f-price" class="block text-sm font-medium text-slate-700">Price (USD)</label>
+              <input id="f-price" name="price" type="number" required min="0" step="0.01" inputmode="decimal" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm aria-[invalid=true]:border-rose-600 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100" />
+              <p data-field-error="price" class="mt-1 hidden text-sm text-rose-700"></p>
+            </div>
+            <div>
+              <label for="f-stock" class="block text-sm font-medium text-slate-700">Stock</label>
+              <input id="f-stock" name="stock" type="number" required min="0" step="1" inputmode="numeric" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm aria-[invalid=true]:border-rose-600 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100" />
+              <p data-field-error="stock" class="mt-1 hidden text-sm text-rose-700"></p>
+            </div>
+          </div>
+          <div>
+            <label for="f-status" class="block text-sm font-medium text-slate-700">Status</label>
+            <select id="f-status" name="status" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100">
+              <option value="ACTIVE">Active</option>
+              <option value="DRAFT">Draft</option>
+              <option value="ARCHIVED">Archived</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-2">
+          <button type="button" id="cancelBtn" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="submit" id="saveBtn" class="rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-70">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+
+    <script src="js/layout.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/ui.js"></script>
+    <script>
+      const STATUS_COLORS = { ACTIVE: 'green', DRAFT: 'amber', ARCHIVED: 'slate' };
+
+      const state = { page: 1, items: [] };
+      const filters = document.getElementById('filters');
+      const rows = document.getElementById('rows');
+      const dialog = document.getElementById('productDialog');
+      const form = document.getElementById('productForm');
+      const formError = document.getElementById('formError');
+      let editingId = null;
+
+      async function load() {
+        const params = new URLSearchParams({ page: state.page, pageSize: 10 });
+        for (const [key, value] of new FormData(filters)) if (value) params.set(key, value);
+        rows.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">Loading…</td></tr>`;
+        const res = await apiFetch(`/api/products?${params}`);
+        if (!res.ok) {
+          rows.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-rose-700">${esc((await readError(res)).error)}</td></tr>`;
+          return;
+        }
+        const data = await res.json();
+        state.items = data.items;
+        rows.innerHTML = data.items.length
+          ? data.items.map(rowHtml).join('')
+          : `<tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">No products match these filters.</td></tr>`;
+        renderPagination(document.getElementById('pagination'), data, (page) => {
+          state.page = page;
+          load();
+        });
+      }
+
+      function stockHtml(stock) {
+        if (stock === 0) return `<span class="font-medium text-rose-700">Out of stock</span>`;
+        if (stock < 20) return `<span class="font-medium text-amber-800">${stock} <span class="sr-only">(low)</span></span>`;
+        return String(stock);
+      }
+
+      function rowHtml(p) {
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-5 py-3">
+            <p class="font-medium text-slate-900">${esc(p.name)}</p>
+            <p class="text-xs text-slate-500">${esc(p.sku)}</p>
+          </td>
+          <td class="whitespace-nowrap px-5 py-3 text-right tabular-nums text-slate-900">${formatMoney(p.price)}</td>
+          <td class="whitespace-nowrap px-5 py-3 text-right tabular-nums text-slate-600">${stockHtml(p.stock)}</td>
+          <td class="px-5 py-3">${badge(titleCase(p.status), STATUS_COLORS[p.status])}</td>
+          <td class="hidden px-5 py-3 text-right tabular-nums text-slate-600 md:table-cell">${p._count.orderItems}</td>
+          <td class="whitespace-nowrap px-5 py-3 text-right">
+            <button type="button" data-edit="${p.id}" class="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label="Edit ${esc(p.name)}"><i aria-hidden="true" class="fas fa-pen"></i></button>
+            <button type="button" data-delete="${p.id}" class="rounded-md p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700" aria-label="Delete ${esc(p.name)}"><i aria-hidden="true" class="fas fa-trash"></i></button>
+          </td>
+        </tr>`;
+      }
+
+      function openDialog(product) {
+        editingId = product?.id ?? null;
+        form.reset();
+        showFieldErrors(form, {});
+        formError.classList.add('hidden');
+        document.getElementById('dialogTitle').textContent = product ? 'Edit product' : 'Add product';
+        form.elements.stock.value = 0;
+        if (product) {
+          form.elements.name.value = product.name;
+          form.elements.sku.value = product.sku;
+          form.elements.price.value = Number(product.price).toFixed(2);
+          form.elements.stock.value = product.stock;
+          form.elements.status.value = product.status;
+        }
+        dialog.showModal();
+        form.elements.name.focus();
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const body = Object.fromEntries(new FormData(form));
+        const saveBtn = document.getElementById('saveBtn');
+        saveBtn.disabled = true;
+        try {
+          const res = await apiFetch(editingId ? `/api/products/${editingId}` : '/api/products', {
+            method: editingId ? 'PATCH' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!res.ok) {
+            const { error, fields } = await readError(res);
+            formError.textContent = error;
+            formError.classList.remove('hidden');
+            showFieldErrors(form, fields);
+            return;
+          }
+          dialog.close();
+          toast(editingId ? 'Product updated.' : 'Product added.');
+          if (!editingId) state.page = 1;
+          load();
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+
+      document.getElementById('addBtn').addEventListener('click', () => openDialog(null));
+      document.getElementById('cancelBtn').addEventListener('click', () => dialog.close());
+
+      rows.addEventListener('click', async (e) => {
+        const editId = e.target.closest('[data-edit]')?.dataset.edit;
+        const deleteId = e.target.closest('[data-delete]')?.dataset.delete;
+        if (editId) openDialog(state.items.find((p) => p.id === Number(editId)));
+        if (deleteId) {
+          const product = state.items.find((p) => p.id === Number(deleteId));
+          const ok = await confirmDialog({ title: 'Delete product?', message: `${product.name} will be permanently deleted.` });
+          if (!ok) return;
+          const res = await apiFetch(`/api/products/${deleteId}`, { method: 'DELETE' });
+          if (!res.ok) return toast((await readError(res)).error, 'error');
+          toast('Product deleted.');
+          load();
+        }
+      });
+
+      const reload = () => {
+        state.page = 1;
+        load();
+      };
+      document.getElementById('search').addEventListener('input', debounce(reload));
+      document.getElementById('statusFilter').addEventListener('change', reload);
+
+      requireSession().then(load);
+    </script>
+  </body>
+</html>

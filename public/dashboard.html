@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard · AdminPanel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"
+    />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+            colors: {
+              brand: {
+                50: '#eef2ff',
+                100: '#e0e7ff',
+                500: '#6366f1',
+                600: '#4f46e5',
+                700: '#4338ca',
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      .nav-link[aria-current='page'] {
+        background: rgb(255 255 255 / 0.08);
+        color: #fff;
+      }
+      .nav-link[aria-current='page']::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 10px;
+        bottom: 10px;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background: #818cf8;
+      }
+    </style>
+  </head>
+  <!-- Hidden until /api/auth/me confirms the session (see auth script at the end). -->
+  <body data-page="dashboard" class="invisible h-full bg-slate-50 font-sans text-slate-800 antialiased">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow">Skip to content</a>
+
+    <div class="flex h-full">
+      <div id="sidebar-slot"></div>
+
+      <!-- Main column -->
+      <div class="flex min-w-0 flex-1 flex-col">
+        <div id="header-slot"></div>
+
+        <!-- Content -->
+        <main id="main" class="flex-1 overflow-y-auto" tabindex="-1">
+          <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+            <div class="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Welcome back, <span data-user-first-name></span></h1>
+                <p class="mt-1 text-sm text-slate-500">Here's what's happening with your platform. Figures cover the last 30 days unless noted.</p>
+              </div>
+              <a href="orders.html?status=PENDING" class="inline-flex shrink-0 items-center gap-2 self-start whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:self-auto">
+                <i aria-hidden="true" class="fas fa-clock text-slate-400"></i>Pending orders: <span id="pendingCount" class="tabular-nums">–</span>
+              </a>
+            </div>
+
+            <p id="loadError" class="mb-6 hidden rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert"></p>
+
+            <!-- KPI cards -->
+            <h2 class="sr-only">Key metrics</h2>
+            <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key metrics">
+              <article class="rounded-xl border border-slate-200 bg-white p-5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-medium text-slate-500">Total users</h3>
+                  <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><i aria-hidden="true" class="fas fa-users"></i></span>
+                </div>
+                <p id="kpiUsers" class="mt-3 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">–</p>
+                <p id="kpiUsersNote" class="mt-1 text-xs text-slate-500">&nbsp;</p>
+              </article>
+              <article class="rounded-xl border border-slate-200 bg-white p-5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-medium text-slate-500">Active products</h3>
+                  <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-600"><i aria-hidden="true" class="fas fa-box"></i></span>
+                </div>
+                <p id="kpiProducts" class="mt-3 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">–</p>
+                <p id="kpiProductsNote" class="mt-1 text-xs text-slate-500">&nbsp;</p>
+              </article>
+              <article class="rounded-xl border border-slate-200 bg-white p-5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-medium text-slate-500">Revenue (30 days)</h3>
+                  <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600"><i aria-hidden="true" class="fas fa-dollar-sign"></i></span>
+                </div>
+                <p id="kpiRevenue" class="mt-3 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">–</p>
+                <p id="kpiRevenueNote" class="mt-1 text-xs text-slate-500">&nbsp;</p>
+              </article>
+              <article class="rounded-xl border border-slate-200 bg-white p-5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-medium text-slate-500">Orders (30 days)</h3>
+                  <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><i aria-hidden="true" class="fas fa-cart-shopping"></i></span>
+                </div>
+                <p id="kpiOrders" class="mt-3 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">–</p>
+                <p id="kpiOrdersNote" class="mt-1 text-xs text-slate-500">&nbsp;</p>
+              </article>
+            </section>
+
+            <!-- Chart + top products -->
+            <section class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div class="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2">
+                <div class="flex items-baseline justify-between">
+                  <h2 class="text-base font-semibold text-slate-900">Revenue</h2>
+                  <span class="text-xs text-slate-500">Last 12 months, paid and shipped orders, USD</span>
+                </div>
+                <div id="chart" class="mt-5 flex h-56 items-end gap-1.5 sm:gap-3" role="img" aria-label="Monthly revenue bar chart"></div>
+                <p class="mt-3 text-xs text-slate-500">Current month highlighted. Hover a bar to see its value.</p>
+              </div>
+
+              <div class="rounded-xl border border-slate-200 bg-white p-5">
+                <h2 class="text-base font-semibold text-slate-900">Top products</h2>
+                <p class="text-xs text-slate-500">By revenue, all time</p>
+                <ul id="topProducts" class="mt-4 space-y-4 text-sm"></ul>
+              </div>
+            </section>
+
+            <!-- Recent orders -->
+            <section class="mt-6 rounded-xl border border-slate-200 bg-white">
+              <div class="flex items-center justify-between px-5 py-4">
+                <h2 class="text-base font-semibold text-slate-900">Recent orders</h2>
+                <a href="orders.html" class="text-sm font-medium text-brand-600 hover:text-brand-700">View all<span class="sr-only"> orders</span></a>
+              </div>
+              <div class="relative overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="border-y border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th scope="col" class="px-5 py-3 font-medium">Order</th>
+                      <th scope="col" class="px-5 py-3 font-medium">Customer</th>
+                      <th scope="col" class="hidden px-5 py-3 font-medium md:table-cell">Date</th>
+                      <th scope="col" class="px-5 py-3 font-medium">Status</th>
+                      <th scope="col" class="px-5 py-3 text-right font-medium">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="orders" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script src="js/layout.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/ui.js"></script>
+    <script>
+      const STATUS_COLORS = { PENDING: 'amber', PAID: 'green', SHIPPED: 'brand', CANCELLED: 'slate' };
+      const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const number = new Intl.NumberFormat('en-US');
+      const compactMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
+
+      /** "↑ 12% vs previous 30 days", or a plain note when there's nothing to compare. */
+      function changeHtml(pct, fallback) {
+        if (pct === null) return esc(fallback);
+        const up = pct >= 0;
+        return `<span class="font-medium ${up ? 'text-emerald-700' : 'text-rose-700'}"><i aria-hidden="true" class="fas fa-arrow-${up ? 'up' : 'down'} text-[10px]"></i><span class="sr-only">${up ? 'Up' : 'Down'}</span> ${Math.abs(pct)}%</span> vs previous 30 days`;
+      }
+
+      function render(s) {
+        document.getElementById('kpiUsers').textContent = number.format(s.users.total);
+        document.getElementById('kpiUsersNote').innerHTML = `${number.format(s.users.new30)} new in the last 30 days`;
+        document.getElementById('kpiProducts').textContent = number.format(s.products.active);
+        document.getElementById('kpiProductsNote').innerHTML = s.products.outOfStock
+          ? `<a href="products.html" class="font-medium text-rose-700 hover:underline">${s.products.outOfStock} out of stock</a>`
+          : 'All in stock';
+        document.getElementById('kpiRevenue').textContent = formatMoney(s.revenue.last30);
+        document.getElementById('kpiRevenueNote').innerHTML = changeHtml(s.revenue.change, 'No revenue in the previous 30 days');
+        document.getElementById('kpiOrders').textContent = number.format(s.orders.last30);
+        document.getElementById('kpiOrdersNote').innerHTML = changeHtml(s.orders.change, 'No orders in the previous 30 days');
+        document.getElementById('pendingCount').textContent = s.orders.pending;
+
+        // Revenue chart
+        const max = Math.max(1, ...s.months.map((m) => m.revenue));
+        const chart = document.getElementById('chart');
+        chart.setAttribute(
+          'aria-label',
+          'Monthly revenue in USD: ' + s.months.map((m) => `${MONTHS[Number(m.month.slice(5)) - 1]} ${m.month.slice(0, 4)} ${formatMoney(m.revenue)}`).join(', '),
+        );
+        chart.innerHTML = s.months
+          .map((m, i) => {
+            const last = i === s.months.length - 1;
+            const label = MONTHS[Number(m.month.slice(5)) - 1];
+            return `<div class="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
+              <span class="whitespace-nowrap text-[10px] tabular-nums text-slate-600 opacity-0 transition group-hover:opacity-100">${compactMoney.format(m.revenue)}</span>
+              <div class="w-full rounded-t-md ${last ? 'bg-brand-600' : 'bg-brand-100 group-hover:bg-brand-500'} transition-colors" style="height:${Math.max(1, (m.revenue / max) * 80)}%"></div>
+              <span class="text-[11px] text-slate-500">${label.charAt(0)}</span>
+            </div>`;
+          })
+          .join('');
+
+        // Top products
+        const best = Math.max(1, ...s.topProducts.map((p) => p.revenue));
+        document.getElementById('topProducts').innerHTML = s.topProducts.length
+          ? s.topProducts
+              .map(
+                (p) => `<li>
+                  <div class="flex justify-between gap-3"><span class="font-medium text-slate-700">${esc(p.name)}</span><span class="tabular-nums text-slate-500">${compactMoney.format(p.revenue)}</span></div>
+                  <div class="mt-1.5 h-1.5 rounded-full bg-slate-100"><div class="h-1.5 rounded-full bg-brand-500" style="width: ${(p.revenue / best) * 100}%"></div></div>
+                </li>`,
+              )
+              .join('')
+          : '<li class="text-slate-500">No sales yet.</li>';
+
+        // Recent orders
+        document.getElementById('orders').innerHTML = s.recentOrders.length
+          ? s.recentOrders
+              .map(
+                (o) => `<tr class="hover:bg-slate-50">
+                  <td class="whitespace-nowrap px-5 py-3 font-medium text-slate-900">${esc(o.number)}</td>
+                  <td class="whitespace-nowrap px-5 py-3 text-slate-600">${esc(o.customer.name)}</td>
+                  <td class="hidden whitespace-nowrap px-5 py-3 text-slate-500 md:table-cell">${formatDate(o.createdAt)}</td>
+                  <td class="px-5 py-3">${badge(titleCase(o.status), STATUS_COLORS[o.status])}</td>
+                  <td class="whitespace-nowrap px-5 py-3 text-right tabular-nums text-slate-900">${formatMoney(o.total)}</td>
+                </tr>`,
+              )
+              .join('')
+          : '<tr><td colspan="5" class="px-5 py-8 text-center text-slate-500">No orders yet.</td></tr>';
+      }
+
+      requireSession().then(async () => {
+        const res = await apiFetch('/api/stats/dashboard');
+        if (!res.ok) {
+          const el = document.getElementById('loadError');
+          el.textContent = (await readError(res)).error;
+          el.classList.remove('hidden');
+          return;
+        }
+        render(await res.json());
+      });
+    </script>
+    <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+  </body>
+</html>

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign in · AdminPanel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"
+    />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+            colors: {
+              brand: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="min-h-full bg-slate-50 font-sans text-slate-800 antialiased">
+    <div class="grid min-h-screen lg:grid-cols-2">
+      <!-- Brand panel (desktop only) -->
+      <aside class="relative hidden overflow-hidden bg-slate-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div class="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-500/20 blur-3xl"></div>
+        <div class="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-indigo-400/10 blur-3xl"></div>
+        <a href="#" class="relative flex items-center gap-2.5">
+          <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500"><i aria-hidden="true" class="fas fa-shield-halved"></i></span>
+          <span class="text-lg font-semibold">AdminPanel</span>
+        </a>
+        <div class="relative max-w-md">
+          <p class="text-3xl font-semibold leading-tight tracking-tight">Everything about your platform, in one place.</p>
+          <p class="mt-4 text-slate-400">Track users, orders and revenue, and act on them without switching tools.</p>
+        </div>
+        <p class="relative text-sm text-slate-500">© 2026 AdminPanel</p>
+      </aside>
+
+      <!-- Form -->
+      <main class="flex items-center justify-center px-4 py-12 sm:px-6">
+        <div class="w-full max-w-sm">
+          <div class="mb-8 flex items-center gap-2.5 lg:hidden">
+            <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white"><i aria-hidden="true" class="fas fa-shield-halved"></i></span>
+            <span class="text-lg font-semibold">AdminPanel</span>
+          </div>
+
+          <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Welcome back</h1>
+          <p class="mt-1.5 text-sm text-slate-500">Sign in to access your admin panel.</p>
+
+          <div id="notice" class="mt-6 hidden rounded-lg px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+          <form id="loginForm" class="mt-6 space-y-5" novalidate>
+            <div>
+              <label for="email" class="block text-sm font-medium text-slate-700">Email address</label>
+              <div class="relative mt-1.5">
+                <i aria-hidden="true" class="fas fa-envelope pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>
+                <input id="email" name="email" type="email" autocomplete="username" required placeholder="admin@example.com" aria-describedby="emailError"
+                  class="w-full rounded-lg border border-slate-300 aria-[invalid=true]:border-rose-600 bg-white py-2.5 pl-10 pr-3 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100" />
+              </div>
+              <p id="emailError" class="mt-1.5 hidden text-sm text-rose-700"></p>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <label for="password" class="block text-sm font-medium text-slate-700">Password</label>
+                <!-- Placeholder: point this at your password-reset flow -->
+                <a href="mailto:admin@example.com?subject=Password%20reset" class="text-sm font-medium text-brand-600 hover:text-brand-700">Forgot password?</a>
+              </div>
+              <div class="relative mt-1.5">
+                <i aria-hidden="true" class="fas fa-lock pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>
+                <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••" aria-describedby="passwordError"
+                  class="w-full rounded-lg border border-slate-300 aria-[invalid=true]:border-rose-600 bg-white py-2.5 pl-10 pr-10 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100" />
+                <button type="button" id="togglePw" class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-slate-400 hover:text-slate-600" aria-label="Show password" aria-pressed="false">
+                  <i aria-hidden="true" class="fas fa-eye text-sm"></i>
+                </button>
+              </div>
+              <p id="passwordError" class="mt-1.5 hidden text-sm text-rose-700"></p>
+            </div>
+
+            <label for="remember" class="flex cursor-pointer items-center gap-2">
+              <input type="checkbox" id="remember" name="remember" class="h-4 w-4 rounded border-slate-300 accent-brand-600" />
+              <span class="text-sm text-slate-600">Remember me for 30 days</span>
+            </label>
+
+            <button type="submit" id="submitBtn" class="flex w-full disabled:opacity-70 items-center justify-center gap-2 rounded-lg bg-brand-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2">
+              Sign in <i aria-hidden="true" class="fas fa-arrow-right text-xs"></i>
+            </button>
+          </form>
+
+          <div class="my-6 flex items-center gap-3 text-xs text-slate-500" aria-hidden="true">
+            <div class="h-px flex-1 bg-slate-200"></div>or<div class="h-px flex-1 bg-slate-200"></div>
+          </div>
+
+          <button id="demoBtn" type="button" class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+            <i aria-hidden="true" class="fas fa-user-circle text-slate-400"></i> Try the demo account
+          </button>
+
+          <p class="mt-8 text-center text-sm text-slate-500">
+            Don't have an account? <!-- Placeholder: point this at your admin contact --><a href="mailto:admin@example.com?subject=Account%20request" class="font-medium text-brand-600 hover:text-brand-700">Contact your administrator</a>
+          </p>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      const notice = document.getElementById('notice');
+      function showNotice(msg, kind) {
+        notice.className =
+          'mt-6 rounded-lg px-4 py-3 text-sm ' +
+          (kind === 'error' ? 'bg-rose-50 text-rose-700' : 'bg-brand-50 text-brand-700');
+        notice.textContent = msg;
+      }
+
+      document.getElementById('togglePw').addEventListener('click', function () {
+        const pw = document.getElementById('password');
+        const show = pw.type === 'password';
+        pw.type = show ? 'text' : 'password';
+        this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        this.setAttribute('aria-pressed', String(show));
+        this.innerHTML = `<i aria-hidden="true" class="fas ${show ? 'fa-eye-slash' : 'fa-eye'} text-sm"></i>`;
+      });
+
+      const emailInput = document.getElementById('email');
+      const passwordInput = document.getElementById('password');
+      const submitBtn = document.getElementById('submitBtn');
+
+      function setFieldError(input, message) {
+        const error = document.getElementById(input.id + 'Error');
+        if (message) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+        error.textContent = message || '';
+        error.classList.toggle('hidden', !message);
+      }
+
+      function validate() {
+        let firstInvalid = null;
+        if (!emailInput.value.trim()) {
+          setFieldError(emailInput, 'Enter your email address.');
+          firstInvalid = emailInput;
+        } else if (!emailInput.checkValidity()) {
+          setFieldError(emailInput, 'Enter a valid email address, like name@example.com.');
+          firstInvalid = emailInput;
+        } else setFieldError(emailInput, '');
+        if (!passwordInput.value) {
+          setFieldError(passwordInput, 'Enter your password.');
+          firstInvalid = firstInvalid || passwordInput;
+        } else setFieldError(passwordInput, '');
+        return firstInvalid;
+      }
+
+      /** CSRF double-submit: echo the server's csrf_token cookie in a header (same as js/auth.js). */
+      function csrfHeaders() {
+        const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        return match ? { 'X-CSRF-Token': decodeURIComponent(match[1]) } : {};
+      }
+
+      async function signIn() {
+        submitBtn.disabled = true;
+        showNotice('Signing in…');
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+            body: JSON.stringify({
+              email: emailInput.value.trim(),
+              password: passwordInput.value,
+              remember: document.getElementById('remember').checked,
+            }),
+          });
+          if (!res.ok) {
+            const body = await res.json().catch(() => ({}));
+            showNotice(body.error || 'Sign-in failed. Please try again.', 'error');
+            passwordInput.focus();
+            return;
+          }
+          showNotice('Signed in. Redirecting to your dashboard…');
+          window.location.replace('dashboard.html');
+        } catch {
+          showNotice('Could not reach the server. Please try again.', 'error');
+        } finally {
+          submitBtn.disabled = false;
+        }
+      }
+
+      // Already signed in? Skip the form.
+      fetch('/api/auth/me').then((res) => {
+        if (res.ok) window.location.replace('dashboard.html');
+      });
+
+      document.getElementById('loginForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const firstInvalid = validate();
+        if (firstInvalid) {
+          showNotice('Please fix the highlighted fields.', 'error');
+          return firstInvalid.focus();
+        }
+        signIn();
+      });
+
+      [emailInput, passwordInput].forEach((input) =>
+        input.addEventListener('input', () => {
+          if (input.getAttribute('aria-invalid')) setFieldError(input, '');
+        }),
+      );
+
+      // Demo: sign straight in with the demo account
+      document.getElementById('demoBtn').addEventListener('click', () => {
+        emailInput.value = 'admin@example.com';
+        passwordInput.value = 'admin123';
+        validate();
+        signIn();
+      });
+    </script>
+  </body>
+</html>

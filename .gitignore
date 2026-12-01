@@ -1,0 +1,13 @@
+node_modules/
+dist/
+src/generated/
+.nuxt/
+.output/
+.vercel/
+.env*
+!.env.example
+
+# Local only: original pre-v2 pages kept for comparison
+legacy/
+# Left behind by the Playwright MCP browser tools
+.playwright-mcp/
