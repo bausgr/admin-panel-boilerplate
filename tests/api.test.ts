@@ -1,23 +1,35 @@
 // HTTP-level tests that never reach the database: they cover routing, the auth guard and
 // request validation, which all reject before any query runs.
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 let server: Server;
 let base: string;
+let publicDir: string;
 
 beforeAll(async () => {
   process.env.JWT_SECRET ??= 'test-secret-for-vitest-only-0123456789abcdef';
   // A placeholder URL is enough: these requests are rejected before any query.
   process.env.DATABASE_URL ??= 'postgresql://unused:unused@127.0.0.1:1/unused';
   const { createApp } = await import('../src/create-app.js');
-  server = createApp().listen(0);
+  // A stand-in for the Vite build, so these tests don't depend on `npm run build`.
+  publicDir = await mkdtemp(path.join(tmpdir(), 'admin-public-'));
+  await mkdir(path.join(publicDir, 'assets'));
+  await writeFile(path.join(publicDir, 'index.html'), '<!doctype html><div id="app"></div>');
+  await writeFile(path.join(publicDir, 'assets', 'app.js'), 'console.log(1)');
+  server = createApp({ publicDir }).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 
-afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+afterAll(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await rm(publicDir, { recursive: true, force: true });
+});
 
 describe('routing', () => {
   it('serves the health check', async () => {
@@ -32,10 +44,23 @@ describe('routing', () => {
     expect(await res.json()).toEqual({ error: 'Not found.' });
   });
 
-  it('serves the sign-in page', async () => {
-    const res = await fetch(`${base}/`);
-    expect(res.status).toBe(200);
-    expect(await res.text()).toContain('/api/auth/login');
+  it('serves the Vue app for page URLs (SPA fallback)', async () => {
+    for (const page of ['/', '/login', '/orders?status=PENDING']) {
+      const res = await fetch(base + page, { headers: { accept: 'text/html' } });
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain('<div id="app">');
+    }
+  });
+
+  it('serves built assets, but not the app in place of a missing asset', async () => {
+    expect((await fetch(`${base}/assets/app.js`)).status).toBe(200);
+    expect((await fetch(`${base}/assets/missing.js`)).status).toBe(404);
+  });
+
+  it('does not answer API clients with the app', async () => {
+    const res = await fetch(`${base}/api/nope`, { headers: { accept: 'text/html' } });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'Not found.' });
   });
 });
 

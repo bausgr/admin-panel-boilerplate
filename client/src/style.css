@@ -1,0 +1,43 @@
+/* Tailwind v4, built by Vite. Only client/src is scanned for class names. */
+@import 'tailwindcss' source('.');
+@import '@fontsource-variable/inter';
+@import '@fortawesome/fontawesome-free/css/fontawesome.css';
+@import '@fortawesome/fontawesome-free/css/solid.css';
+
+@theme {
+  --font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+}
+
+@layer base {
+  /* Tailwind v4 uses the default cursor on buttons; keep the pointer the pages had with v3. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Native <dialog> stays centered (Tailwind's preflight resets its margin). */
+  dialog {
+    margin: auto;
+  }
+}
+
+/* Active sidebar item: RouterLink sets aria-current="page". */
+.nav-link[aria-current='page'] {
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+.nav-link[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #818cf8;
+}

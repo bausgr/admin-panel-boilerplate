@@ -25,9 +25,10 @@ export const CSRF_COOKIE = 'csrf_token';
 export const CSRF_HEADER = 'x-csrf-token';
 
 /**
- * Security headers. The CSP allows only the CDNs the pages use. 'unsafe-inline' is needed because
- * every page has inline scripts and the Tailwind Play CDN injects styles; it can go once Tailwind
- * is built locally and the page scripts move to files.
+ * Security headers. The Vue client is built by Vite into public/ with Tailwind, Inter and Font Awesome
+ * bundled, so the CSP allows only same-origin scripts, styles and fonts: no CDNs, no 'unsafe-inline'.
+ * (Vue sets dynamic styles through the CSSOM, which the CSP allows; never put a style="" attribute
+ * in a template.) Keep vercel.json's copy in step (tests/security.test.ts checks it).
  */
 export function securityHeaders(): RequestHandler {
   // helmet()'s defaults, built from its named middlewares: Vercel's TypeScript build types the default
@@ -36,9 +37,9 @@ export function securityHeaders(): RequestHandler {
     contentSecurityPolicy({
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.tailwindcss.com'],
-        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com'],
-        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'https://cdnjs.cloudflare.com'],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        fontSrc: ["'self'"],
         imgSrc: ["'self'", 'data:'],
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],

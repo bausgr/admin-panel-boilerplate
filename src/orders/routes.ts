@@ -5,32 +5,19 @@ import { Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../db.js';
 import { requireAdmin, requireAuth } from '../auth/middleware.js';
 import { idParam, listQuery, pageInfo } from '../lib/http.js';
+import { orderCreateSchema, orderStatusEnum, orderUpdateSchema } from '../shared/schemas.js';
 
 export const ordersRouter = Router();
 ordersRouter.use(requireAuth, requireAdmin);
 
-const statusEnum = z.enum(['PENDING', 'PAID', 'SHIPPED', 'CANCELLED']);
-
 const orderQuery = listQuery.extend({
-  status: statusEnum.optional(),
+  status: orderStatusEnum.optional(),
   customerId: z.coerce.number().int().positive().optional(),
 });
 
-const createSchema = z.object({
-  customerId: z.coerce.number('Choose a customer.').int().positive('Choose a customer.'),
-  status: statusEnum.default('PENDING'),
-  items: z
-    .array(
-      z.object({
-        productId: z.coerce.number().int().positive(),
-        quantity: z.coerce.number().int('Use whole numbers.').min(1, 'At least 1.').max(1000),
-      }),
-    )
-    .min(1, 'Add at least one product.')
-    .max(50),
-});
-
-const updateSchema = z.object({ status: statusEnum });
+// Body schemas are shared with the Vue forms (src/shared/schemas.ts).
+const createSchema = orderCreateSchema;
+const updateSchema = orderUpdateSchema;
 
 const listSelect = {
   id: true,

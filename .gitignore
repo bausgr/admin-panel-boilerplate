@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# Vite build output of the Vue client (client/); served by Express locally and the Vercel CDN.
+public/
 src/generated/
 .nuxt/
 .output/

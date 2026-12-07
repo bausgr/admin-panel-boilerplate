@@ -11,10 +11,13 @@ import { createLimiter, csrfProtection, issueCsrfCookie, securityHeaders } from 
 import { usersRouter } from './users/routes.js';
 
 // public/ sits next to src/ and dist/, so resolve it from this file's folder.
-const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const defaultPublicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
-/** Builds the Express app without listening, so tests can start it on a random port. */
-export function createApp() {
+/**
+ * Builds the Express app without listening, so tests can start it on a random port.
+ * `publicDir`: the built Vue client (Vite output); tests point it at a temporary folder.
+ */
+export function createApp({ publicDir = defaultPublicDir }: { publicDir?: string } = {}) {
   const app = express();
 
   // On Vercel the edge overwrites X-Forwarded-For with the real client IP, so trust exactly one hop
@@ -62,6 +65,15 @@ export function createApp() {
 
   // Local only: on Vercel the CDN serves public/ and express.static is ignored (headers via vercel.json).
   app.use(express.static(publicDir));
+
+  // SPA fallback (local only; vercel.json has the same rewrite): page URLs like /orders get the Vue app,
+  // which routes on the client. Missing assets stay 404, and nothing is served before `npm run build`.
+  app.get(/^\/(?!assets\/).*/, (req, res, next) => {
+    if (!req.accepts('html')) return next();
+    res.sendFile(path.join(publicDir, 'index.html'), (err) => {
+      if (err) next();
+    });
+  });
 
   // Express 5 forwards rejected async handlers here.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

@@ -5,6 +5,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../db.js';
 import { requireAdmin, requireAuth } from '../auth/middleware.js';
 import { idParam, isNotFound, isUniqueError, listQuery, pageInfo } from '../lib/http.js';
+import { userCreateSchema, userRoleEnum, userStatusEnum, userUpdateSchema } from '../shared/schemas.js';
 
 export const usersRouter = Router();
 usersRouter.use(requireAuth, requireAdmin);
@@ -20,28 +21,14 @@ const publicFields = {
   _count: { select: { orders: true } },
 } satisfies Prisma.UserSelect;
 
-const roleEnum = z.enum(['ADMIN', 'STAFF', 'CUSTOMER']);
-const statusEnum = z.enum(['ACTIVE', 'INACTIVE']);
-
 const userQuery = listQuery.extend({
-  role: roleEnum.optional(),
-  status: statusEnum.optional(),
+  role: userRoleEnum.optional(),
+  status: userStatusEnum.optional(),
 });
 
-// No defaults here: in Zod 4, .partial() keeps defaults, which would overwrite fields on PATCH.
-const userFields = z.object({
-  name: z.string().trim().min(1, 'Enter a name.').max(100),
-  email: z.string().trim().toLowerCase().email('Enter a valid email address.').max(254),
-  role: roleEnum,
-  status: statusEnum,
-  // Optional: only users with a password can sign in (and only admins are allowed to).
-  password: z.string().min(8, 'Use at least 8 characters.').max(200).optional(),
-});
-const createSchema = userFields.extend({
-  role: roleEnum.default('CUSTOMER'),
-  status: statusEnum.default('ACTIVE'),
-});
-const updateSchema = userFields.partial();
+// Body schemas are shared with the Vue forms (src/shared/schemas.ts).
+const createSchema = userCreateSchema;
+const updateSchema = userUpdateSchema;
 
 usersRouter.get('/', async (req, res) => {
   const q = userQuery.safeParse(req.query);

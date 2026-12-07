@@ -3,47 +3,21 @@ import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../db.js';
 import { requireAdmin, requireAuth } from '../auth/middleware.js';
-import { blankToUndefined, idParam, isNotFound, isUniqueError, listQuery, pageInfo } from '../lib/http.js';
+import { idParam, isNotFound, isUniqueError, listQuery, pageInfo } from '../lib/http.js';
+import { productCreateSchema, productStatusEnum, productUpdateSchema } from '../shared/schemas.js';
 
 export const productsRouter = Router();
 productsRouter.use(requireAuth, requireAdmin);
 
-const statusEnum = z.enum(['ACTIVE', 'DRAFT', 'ARCHIVED']);
-
 const productQuery = listQuery.extend({
-  status: statusEnum.optional(),
+  status: productStatusEnum.optional(),
   // Optional: products that can be added to a new order (active and in stock).
   sellable: z.enum(['true']).optional(),
 });
 
-// No defaults here (Zod 4 .partial() keeps defaults); create adds them.
-const productFields = z.object({
-  name: z.string().trim().min(1, 'Enter a name.').max(120),
-  sku: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z0-9-]{2,32}$/, 'Use 2-32 letters, digits or dashes.'),
-  // Form fields arrive as strings; a blank field must not coerce to 0.
-  price: z.preprocess(
-    blankToUndefined,
-    z.coerce
-      .number('Enter a price.')
-      .min(0, 'Price cannot be negative.')
-      .max(1_000_000)
-      .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'Use at most 2 decimals.'),
-  ),
-  stock: z.preprocess(
-    blankToUndefined,
-    z.coerce.number('Enter the stock.').int('Stock must be a whole number.').min(0, 'Stock cannot be negative.').max(1_000_000),
-  ),
-  status: statusEnum,
-});
-const createSchema = productFields.extend({
-  stock: productFields.shape.stock.default(0),
-  status: statusEnum.default('ACTIVE'),
-});
-const updateSchema = productFields.partial();
+// Body schemas are shared with the Vue forms (src/shared/schemas.ts).
+const createSchema = productCreateSchema;
+const updateSchema = productUpdateSchema;
 
 const select = {
   id: true,

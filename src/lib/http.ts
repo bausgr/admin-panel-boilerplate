@@ -11,8 +11,8 @@ export function isNotFound(err: unknown) {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025';
 }
 
-/** For z.preprocess: treat '' / null as missing so z.coerce.number() doesn't turn it into 0. */
-export const blankToUndefined = (v: unknown) => (v === '' || v === null ? undefined : v);
+/** For z.preprocess: treat '' / null as missing (defined in shared/ so the Vue forms use it too). */
+export { blankToUndefined } from '../shared/schemas.js';
 
 /** Route param `:id` → positive integer. */
 export const idParam = z.coerce.number().int().positive();

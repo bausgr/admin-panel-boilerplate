@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import { Router } from 'express';
-import { z } from 'zod';
 import { prisma } from '../db.js';
+import { loginSchema } from '../shared/schemas.js';
 import { requireAuth } from './middleware.js';
 import {
   REFRESH_COOKIE,
@@ -15,12 +15,6 @@ import {
 } from './tokens.js';
 
 export const authRouter = Router();
-
-const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(254),
-  password: z.string().min(1).max(200),
-  remember: z.boolean().optional().default(false),
-});
 
 const INVALID_LOGIN = 'Incorrect email or password.';
 
